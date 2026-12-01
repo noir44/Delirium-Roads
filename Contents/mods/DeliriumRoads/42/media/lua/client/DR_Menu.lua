@@ -1,7 +1,7 @@
 -- Delirium Roads - world context menu: mend cracks (a cursor to pick the
--- tiles, DR_RepairCursor), open the work orders, mark a new order (two
--- corners on the ground or on the world map), and for admins a dump of the
--- square (what erosion put on it).
+-- tiles, DR_RepairCursor), open the work orders, mark a new order on the
+-- world map (DR_Track.lua), and for admins a dump of the square (what
+-- erosion put on it).
 
 if isServer() then return end
 
@@ -9,9 +9,6 @@ require "ISUI/ISToolTip"
 require "ISUI/ISTextBox"
 require "DR_Client"
 require "TimedActions/DR_RepairAction"
-
--- First corner of the order being marked: { x, y } or nil.
-local corner = nil
 
 local function disable(option, text)
 	option.notAvailable = true
@@ -37,15 +34,6 @@ local function onOrders(player)
 	if DelRoadsOrdersUI then DelRoadsOrdersUI.open(player) end
 end
 
-local function onCornerA(player, square)
-	corner = { x = square:getX(), y = square:getY() }
-	player:setHaloNote(getText("IGUI_DelRoads_CornerSet", tostring(corner.x), tostring(corner.y)), 255, 255, 255, 300)
-end
-
-local function onCornerReset()
-	corner = nil
-end
-
 -- Second prompt: the price, paid from the customer's treasury when the
 -- contractor reports the order done. target carries the area and the title.
 local function onOrderPrice(target, button)
@@ -63,8 +51,8 @@ local function onOrderTitle(target, button, playerNum)
 	box:addToUIManager()
 end
 
--- The title and price prompts for an area marked out on the ground or on
--- the map; the server sorts the corners and checks the size.
+-- The title and price prompts for an area marked out on the map; the
+-- server sorts the corners and checks the size.
 function DelRoads.askOrder(player, hallId, x1, y1, x2, y2)
 	local hall = DelEcon.getHall(DelEcon.getState(), hallId)
 	local target = { hallId = hallId, x1 = x1, y1 = y1, x2 = x2, y2 = y2 }
@@ -74,15 +62,7 @@ function DelRoads.askOrder(player, hallId, x1, y1, x2, y2)
 	box:addToUIManager()
 end
 
-local function onCornerB(player, square, hallId)
-	if not corner then return end
-	local x1, y1 = corner.x, corner.y
-	corner = nil
-	DelRoads.askOrder(player, hallId, x1, y1, square:getX(), square:getY())
-end
-
 local function onMapOrder(player, hallId)
-	corner = nil
 	if DelRoads.startMapPick then DelRoads.startMapPick(player, hallId) end
 end
 
@@ -166,17 +146,6 @@ local function onFill(playerNum, context, worldobjects, test)
 		context:addSubMenu(mapParent, mapSub)
 		for _, id in ipairs(halls) do
 			mapSub:addOption(DelEcon.hallName(state.halls[id]), player, onMapOrder, id)
-		end
-		if not corner then
-			context:addOption(getText("IGUI_DelRoads_CornerA"), player, onCornerA, square)
-		else
-			local parent = context:addOption(getText("IGUI_DelRoads_CornerB", tostring(corner.x), tostring(corner.y)))
-			local sub = ISContextMenu:getNew(context)
-			context:addSubMenu(parent, sub)
-			for _, id in ipairs(halls) do
-				sub:addOption(DelEcon.hallName(state.halls[id]), player, onCornerB, square, id)
-			end
-			context:addOption(getText("IGUI_DelRoads_CornerReset"), player, onCornerReset)
 		end
 	end
 end

@@ -3,7 +3,7 @@
 -- selected one: staff of another hall accept it, the contractor reports it
 -- done (paid at once) or gives it back, the customer's mayor deletes it;
 -- anyone may show its area on the ground and on the world map. New orders
--- are marked from the world context menu (two corners).
+-- are marked on the world map (world context menu).
 
 if isServer() then return end
 
