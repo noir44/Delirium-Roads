@@ -20,7 +20,7 @@
 	"IGUI_DelRoads_Col_Status": "Статус",
 	"IGUI_DelRoads_DeleteOrder": "Удалить",
 	"IGUI_DelRoads_NoOrders": "Нарядов пока нет",
-	"IGUI_DelRoads_Dump": "DelRoads: дамп клетки в лог",
+	"IGUI_DelRoads_Dump": "Дамп клетки в лог",
 	"IGUI_DelRoads_Dumped": "Записано в console.txt",
 	"IGUI_DelRoads_Col_Customer": "Заказчик",
 	"IGUI_DelRoads_Col_Price": "Сумма",
@@ -80,5 +80,6 @@
 	"IGUI_DelRoads_OrderOnMap": "Наряд: разметить на карте",
 	"IGUI_DelRoads_MapPickA": "Наряд: щёлкните первый угол (закройте карту, чтобы отменить)",
 	"IGUI_DelRoads_MapPickB": "Наряд: щёлкните второй угол — %1 × %2 (не больше %3)",
-	"IGUI_DelRoads_OrderLimit": "Предел нарядов в работе у организации: %1"
+	"IGUI_DelRoads_OrderLimit": "Предел нарядов в работе у организации: %1",
+	"IGUI_DelRoads_AdminMenu": "Дороги"
 }

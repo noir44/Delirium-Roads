@@ -86,6 +86,21 @@ local function onMapOrder(player, hallId)
 	if DelRoads.startMapPick then DelRoads.startMapPick(player, hallId) end
 end
 
+-- The shared "Delirium" entry the server's mods gather their admin menus
+-- under (E:\mods\CLAUDE.md): whoever comes first creates it. The name is
+-- not translated, the mods find each other's entry by it.
+local function deliriumMenu(context)
+	local option = context:getOptionFromName("Delirium")
+	if option and option.subOption then
+		local sub = context:getSubMenu(option.subOption)
+		if sub then return sub end
+	end
+	option = context:addOption("Delirium")
+	local sub = ISContextMenu:getNew(context)
+	context:addSubMenu(option, sub)
+	return sub
+end
+
 local function onDump(player, square)
 	local lines = { string.format("DelRoads dump %d,%d,%d mended=%s bucketLoaded=%s", square:getX(), square:getY(),
 		square:getZ(), tostring(DelRoads.isMended(square:getX(), square:getY(), square:getZ())),
@@ -116,7 +131,10 @@ local function onFill(playerNum, context, worldobjects, test)
 	if not player or not square then return end
 
 	if DelShops.hasAdminRights(player) then
-		context:addOption(getText("IGUI_DelRoads_Dump"), player, onDump, square)
+		local roads = ISContextMenu:getNew(context)
+		local delirium = deliriumMenu(context)
+		delirium:addSubMenu(delirium:addOption(getText("IGUI_DelRoads_AdminMenu")), roads)
+		roads:addOption(getText("IGUI_DelRoads_Dump"), player, onDump, square)
 	end
 	-- Mending and giving orders are separate activities: a customer
 	-- organization without the road repair one still marks out orders.
