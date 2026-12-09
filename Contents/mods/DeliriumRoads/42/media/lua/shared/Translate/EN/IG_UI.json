@@ -14,6 +14,8 @@
 	"IGUI_DelRoads_Col_Title": "Title",
 	"IGUI_DelRoads_Col_Done": "Mended",
 	"IGUI_DelRoads_Col_Status": "Status",
+	"IGUI_DelRoads_Col_Created": "Created",
+	"IGUI_DelRoads_Col_Finished": "Closed",
 	"IGUI_DelRoads_DeleteOrder": "Delete",
 	"IGUI_DelRoads_NoOrders": "No work orders yet",
 	"IGUI_DelRoads_Dump": "Dump this square to the log",

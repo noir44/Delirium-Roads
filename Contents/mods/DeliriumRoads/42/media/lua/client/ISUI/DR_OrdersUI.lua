@@ -3,7 +3,8 @@
 -- selected one: staff of another hall accept it, the contractor reports it
 -- done (paid at once) or gives it back, the customer's mayor deletes it;
 -- anyone may show its area on the ground and on the world map. New orders
--- are marked on the world map (world context menu).
+-- are marked on the world map (world context menu). A click on a column
+-- header sorts by it, a second click reverses.
 
 if isServer() then return end
 
@@ -34,7 +35,16 @@ local COLUMNS = {
 	{ title = "IGUI_DelRoads_Col_Contractor", field = "contractor", max = 170 },
 	{ title = "IGUI_DelRoads_Col_Done", field = "done" },
 	{ title = "IGUI_DelRoads_Col_Status", field = "status" },
+	{ title = "IGUI_DelRoads_Col_Created", field = "created" },
+	{ title = "IGUI_DelRoads_Col_Finished", field = "finished" },
 }
+
+local STATUS_RANK = { accepted = 0, open = 1, done = 2 }
+
+-- Kept between openings of the window; nil field - the default order
+-- (accepted, open, done; by number within each).
+DelRoadsOrdersUI.sortField = nil
+DelRoadsOrdersUI.sortDesc = false
 
 local STATUS_KEY = {
 	open = "IGUI_DelRoads_StatusOpen",
@@ -57,6 +67,42 @@ end
 
 -- Compass direction from the player to a point, map north up (north = -y).
 local DIRECTIONS = { "E", "SE", "S", "SW", "W", "NW", "N", "NE" }
+
+-- Sort value of a row in a column: numbers for numbers and dates, lower-case
+-- text for text; a missing date sorts after every real one.
+local function sortValue(row, field)
+	local order = row.order
+	if field == "id" then return tonumber(row.id) or 0 end
+	if field == "price" then return order.price or 0 end
+	if field == "done" then return order.done or 0 end
+	if field == "status" then return STATUS_RANK[order.status] or 3 end
+	if field == "created" or field == "finished" then
+		return (DelRoads.orderMoment(order, field))
+	end
+	return string.lower(row.cells[field] or "")
+end
+
+local function sortRows(rows, field, desc)
+	if not field then return end
+	for _, row in ipairs(rows) do row.key = sortValue(row, field) end
+	table.sort(rows, function(a, b)
+		local ka, kb = a.key, b.key
+		if ka == nil or kb == nil then
+			if ka ~= nil then return true end
+			if kb ~= nil then return false end
+		elseif ka ~= kb then
+			if desc then return ka > kb end
+			return ka < kb
+		end
+		return (tonumber(a.id) or 0) < (tonumber(b.id) or 0)
+	end)
+end
+
+local function moment(order, which)
+	local hours, hasTime = DelRoads.orderMoment(order, which)
+	if not hours then return "-" end
+	return DelRoads.formatHours(hours, hasTime)
+end
 
 local function direction(dx, dy)
 	local angle = math.atan2(dy, dx)
@@ -146,7 +192,7 @@ function DelRoadsOrdersUI:layoutColumns(rows)
 	local x = 0
 	self.columnX = {}
 	for _, column in ipairs(COLUMNS) do
-		local width = measure(getText(column.title))
+		local width = measure(getText(column.title) .. " v")
 		for _, row in ipairs(rows) do
 			width = math.max(width, measure(row.cells[column.field] or ""))
 		end
@@ -186,9 +232,12 @@ function DelRoadsOrdersUI:refresh()
 				contractor = contractor and DelEcon.hallName(contractor) or "-",
 				done = tostring(order.done or 0),
 				status = getText(STATUS_KEY[order.status] or "IGUI_DelRoads_StatusOpen"),
+				created = moment(order, "created"),
+				finished = order.status == DelRoads.DONE and moment(order, "finished") or "-",
 			},
 		})
 	end
+	sortRows(rows, DelRoadsOrdersUI.sortField, DelRoadsOrdersUI.sortDesc)
 	self:layoutColumns(rows)
 	self.list:clear()
 	for _, row in ipairs(rows) do
@@ -296,12 +345,44 @@ function DelRoadsOrdersUI:prerender()
 	end
 end
 
+-- Column under a window x on the header row, or nil.
+function DelRoadsOrdersUI:headerColumn(x, y)
+	if y < self.headerY or y >= self.headerY + ROW_HGT then return nil end
+	local found
+	for _, column in ipairs(COLUMNS) do
+		local cx = self.columnX[column.field]
+		if cx and x >= self.list.x + cx then found = column end
+	end
+	return found
+end
+
+function DelRoadsOrdersUI:onMouseDown(x, y)
+	local column = self:getIsVisible() and self:headerColumn(x, y)
+	if not column then return ISCollapsableWindow.onMouseDown(self, x, y) end
+	if DelRoadsOrdersUI.sortField == column.field then
+		DelRoadsOrdersUI.sortDesc = not DelRoadsOrdersUI.sortDesc
+	else
+		DelRoadsOrdersUI.sortField = column.field
+		DelRoadsOrdersUI.sortDesc = false
+	end
+	self:refresh()
+	return true
+end
+
 function DelRoadsOrdersUI:render()
 	ISCollapsableWindow.render(self)
 	local hy = self.headerY + (ROW_HGT - FONT_HGT_SMALL) / 2
+	local hover = self:isMouseOver() and self:headerColumn(self:getMouseX(), self:getMouseY())
 	for _, column in ipairs(COLUMNS) do
-		self:drawText(getText(column.title), self.list.x + self.columnX[column.field] + 4, hy, 0.8, 0.8, 0.8, 1,
-			UIFont.Small)
+		local text = getText(column.title)
+		local shade = 0.8
+		if DelRoadsOrdersUI.sortField == column.field then
+			text = text .. (DelRoadsOrdersUI.sortDesc and " v" or " ^")
+			shade = 1
+		end
+		if hover == column then shade = 1 end
+		self:drawText(text, self.list.x + self.columnX[column.field] + 4, hy, shade, shade, hover == column and 0.6 or shade,
+			1, UIFont.Small)
 	end
 	local row = self:selectedRow()
 	if #self.list.items == 0 then

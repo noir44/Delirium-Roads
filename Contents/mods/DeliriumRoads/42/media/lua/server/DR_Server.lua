@@ -228,7 +228,7 @@ function Commands.createOrder(player, args)
 	local id = tostring(o.nextId)
 	o.nextId = o.nextId + 1
 	o.list[id] = { hall = args.hall, title = string.sub(trim(args.title), 1, 60), x1 = x1, y1 = y1, x2 = x2, y2 = y2,
-		price = DelShops.round(price), by = player:getUsername(), created = DelRoads.today(), done = 0,
+		price = DelShops.round(price), by = player:getUsername(), created = DelRoads.today(), createdAt = DelRoads.nowHours(), done = 0,
 		status = DelRoads.OPEN }
 	log(string.format("Order %s: %s hall %s price %s %d,%d-%d,%d", orderLabel(id, o.list[id]), player:getUsername(),
 		tostring(args.hall), tostring(price), x1, y1, x2, y2))
@@ -294,6 +294,7 @@ function Commands.completeOrder(player, args)
 	order.status = DelRoads.DONE
 	order.doneBy = player:getUsername()
 	order.finished = DelRoads.today()
+	order.finishedAt = DelRoads.nowHours()
 	log(string.format("Order %s: done by %s, hall %s paid %s by hall %s, %d tiles", orderLabel(id, order),
 		player:getUsername(), tostring(order.contractor), tostring(price), tostring(order.hall), order.done or 0))
 	transmitOrders()

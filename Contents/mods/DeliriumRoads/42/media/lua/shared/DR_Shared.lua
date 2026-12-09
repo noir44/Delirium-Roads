@@ -110,6 +110,62 @@ function DelRoads.today()
 	return math.floor(getGameTime():getWorldAgeHours() / 24)
 end
 
+-- Game calendar. Orders keep moments as world age hours (createdAt,
+-- finishedAt); the date is rebuilt from today's game date minus the hours
+-- passed since then. Days from 1970-01-01 and back (H. Hinnant's algorithms).
+local function daysFromCivil(y, m, d)
+	if m <= 2 then y = y - 1 end
+	local era = math.floor(y / 400)
+	local yoe = y - era * 400
+	local mp = (m + 9) % 12
+	local doy = math.floor((153 * mp + 2) / 5) + d - 1
+	local doe = yoe * 365 + math.floor(yoe / 4) - math.floor(yoe / 100) + doy
+	return era * 146097 + doe - 719468
+end
+
+local function civilFromDays(z)
+	z = z + 719468
+	local era = math.floor(z / 146097)
+	local doe = z - era * 146097
+	local yoe = math.floor((doe - math.floor(doe / 1460) + math.floor(doe / 36524) - math.floor(doe / 146096)) / 365)
+	local doy = doe - (365 * yoe + math.floor(yoe / 4) - math.floor(yoe / 100))
+	local mp = math.floor((5 * doy + 2) / 153)
+	local d = doy - math.floor((153 * mp + 2) / 5) + 1
+	local m = mp < 10 and mp + 3 or mp - 9
+	local y = yoe + era * 400
+	if m <= 2 then y = y + 1 end
+	return y, m, d
+end
+
+function DelRoads.nowHours()
+	return getGameTime():getWorldAgeHours()
+end
+
+-- "dd.mm.yy hh:mm" of a world age hour; withTime false - the date only.
+function DelRoads.formatHours(hours, withTime)
+	if type(hours) ~= "number" then return "-" end
+	local gt = getGameTime()
+	local nowMin = daysFromCivil(gt:getYear(), gt:getMonth() + 1, gt:getDay() + 1) * 1440
+		+ gt:getHour() * 60 + gt:getMinutes()
+	local thenMin = math.floor(nowMin - (gt:getWorldAgeHours() - hours) * 60 + 0.5)
+	local days = math.floor(thenMin / 1440)
+	local y, m, d = civilFromDays(days)
+	local text = string.format("%02d.%02d.%02d", d, m, y % 100)
+	if withTime == false then return text end
+	local rest = thenMin - days * 1440
+	return text .. string.format(" %02d:%02d", math.floor(rest / 60), rest % 60)
+end
+
+-- Moment of an order event: exact hours, or the bare game day kept by
+-- orders made before (no time then). Returns hours, hasTime.
+function DelRoads.orderMoment(order, which)
+	local exact = order[which .. "At"]
+	if type(exact) == "number" then return exact, true end
+	local day = order[which == "created" and "created" or "finished"]
+	if type(day) == "number" then return day * 24, false end
+	return nil, false
+end
+
 -- Index of the first crack sprite attached to the floor, or nil.
 function DelRoads.crackIndex(floor)
 	if not floor then return nil end
@@ -198,7 +254,8 @@ DelRoads.ACCEPTED = "accepted"
 DelRoads.DONE = "done"
 
 -- orders = { nextId, list = { [id] = { hall (customer), title, x1, y1, x2, y2,
---   price, by, created (game day), status, contractor (hall id),
+--   price, by, created / finished (game day), createdAt / finishedAt (world
+--   age hours), status, contractor (hall id),
 --   acceptedBy, doneBy, done (tiles mended in it) } } }
 function DelRoads.getOrders()
 	local orders = ModData.get(DelRoads.ORDERS_KEY)
